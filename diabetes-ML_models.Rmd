@@ -1,0 +1,600 @@
+---
+title: "PEC4 - Diagnosis de diabetes en pacientes"
+author: Carolina Lliberos Requesens
+date: "2026-01-13"
+output:
+  pdf_document:
+    toc: true
+    number_sections: true
+    toc_depth: 3
+  html_document:
+    toc: true
+    toc_float: true
+    number_sections: true
+  word_document:
+    toc: true
+    toc_depth: '3'
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = NULL, cache = TRUE)
+```
+
+# Lectura del dataset
+
+En primer lugar vamos a cargar el archivo *patients_diabetis.txt*.
+
+```{r}
+diabetes = read.delim("patients_diabetis.txt", sep = "\t")
+head (diabetes)
+```
+
+# Exploración y preparación de los datos
+
+A continuación, realizaremos un análisis exploratorio de nuestro dataset:
+
+```{r}
+str(diabetes)
+```
+
+El dataset *diabetes* está formado por `r ncol(diabetes)` variables y `r nrow(diabetes)` observaciones. De estas 9 variables, todas son numéricas. La variable de clase, a predecir, llamada *class* también es numérica. Sin embargo, vamos a convertirla a variable categórica de 2 niveles (0/1), donde:
+
+- 0: ausencia de diabetes
+- 1: presencia de diabetes
+
+También les cambiaremos el nombre por *diagnosis*.
+
+```{r}
+diabetes$diagnosis = factor(diabetes$class, levels = c("0", "1"), 
+                            labels = c("sin diabetes", "con diabetes"))
+# eliminamos la variable class
+diabetes$class = NULL
+# confirmamos conversión a factor
+str(diabetes$diagnosis)
+```
+En resumen, el nombre, tipo y descripción de las variables que forman nuestro dataset se muestran en la siguiente tabla:
+
+| Variable 	| Tipo de variable 	| Descripción                                                          	|
+|----------	|------------------	|----------------------------------------------------------------------	|
+| pregnant 	| Numérica         	| Número de veces que la paciente ha estado embarazada                  	|
+| glucose  	| Numérica         	| Concentración de glucosa plasmática a las 2 horas en una prueba de tolerancia oral a la glucosa 	|
+| pressure 	| Numérica         	| Presión arterial diastólica (mm Hg)                                  	|
+| triceps  	| Numérica         	| Grosor del pliegue cutáneo del tríceps (mm)                          	|
+| insulin  	| Numérica         	| Nivel de insulina sérica a las 2 horas (microU/ml)                       	|
+| mass     	| Numérica         	| Índice de masa corporal (peso en kg/altura en m²)                                      	|
+| pedigree 	| Numérica         	| Función de pedigrí de diabetes (riesgo hereditario)                  	|
+| age      	| Numérica         	| Edad (años)                                            	|
+| diagnosis	| Categórica       	| Variable objetivo: 0 = sin diabetes, 1 = con diabetes                     	|
+
+## Estadística descriptiva
+
+### Principales valores estadísticos
+
+Para las variables numéricas, se muestra un resumen de los principales estadísticos descriptivos mediante la función *summary()*:
+
+```{r}
+summary(diabetes[,-9])
+```
+
+Para cada variable vemos el valor mínimo y máximo, el primer, segundo (mediana) y tercer quartil y la media. Observamos que el valor medio y la mediana de insulin son muy dispares (79.8 y 30.5, respectivamente). Esto ocurre porque hay una cantidad de valores muy elevados (max = 846) que hacen que la media suba.
+
+### Variable de clase - diagnóstico
+
+Veamos el número de pacientes por diagnóstico:
+
+```{r}
+table(diabetes$diagnosis)
+```
+
+Y en porcentajes:
+
+```{r}
+round(prop.table(table(diabetes$diagnosis))*100, 2)
+```
+
+El número de pacientes sin diabetes es de 500 y con diabetes de 268, lo que se traduce en un 65% de pacientes sanos y un 35% de pacientes diabéticos. Esto sugiere que los grupos no están compensados.
+
+Veamos las proporciones de cada diagnóstico vistas en las tablas anteriores, pero ahora mediante un gráfico de barras y un gráfico pie:
+
+```{r}
+# gráfico de barras
+barplot(table(diabetes$diagnosis), xlab = "Diagnóstico", ylab = "Frequencia", 
+        col = "cadetblue3", main = "Distribución según diagnóstico")
+# gráfico pie
+pie(table(diabetes$diagnosis), main = "Distribución según Diagnóstico")
+
+```
+
+### Edad
+Veamos cómo se distruyen las edades de los pacientes de nuestro conjunto de datos:
+
+```{r}
+# histograma
+hist(diabetes$age, xlab = "Edad", col = "cadetblue3", main = "Histograma de la edad")
+```
+
+En este gráfico se observa que más de la mitad de las observaciones de este dataset pertenecen a personas entre 20 y 30 años, es decir, personas jóvenes. Veamos ahora la distribución de la edad según el diagnóstico:
+
+```{r}
+boxplot(age ~ diagnosis, data = diabetes, main = "Edad según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "Edad", col = "cadetblue3")
+```
+
+Se observa claramente que los pacientes sin diabetes tienen una edad menor que los pacientes diabéticos. Veamos en más detalle la media de edad por diagnóstico:
+
+```{r}
+aggregate(age ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+La media de edad es mayor en el grupo con diabetes, situada en 37 años, en comparación con el grupo sin diabetes, de 31 años.
+
+### Embarazos
+
+Evaluemos la relación entre el número de embarazos y el diagnóstico:
+
+```{r}
+boxplot(pregnant ~ diagnosis, data = diabetes, 
+        main = "Número de embarazos según diagnóstico", xlab = "Diagnóstico", 
+        ylab = "Número de embarazos", col = "cadetblue3")
+aggregate(pregnant ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+El número de embarazos de una persona sin diabetes es inferior al número de embarazos de una persona diabética (3 vs 4 embarazos de media, respectivamente). Esto sugiere que el embarazo puede incrementar el riesgo de diabetes, por lo a mayor número de emabarazos, mayor riesgo de sufrir diabetes.
+
+### Glucosa
+
+Evaluemos el nivel de glucosa en función del diagnóstico:
+
+```{r}
+boxplot(glucose ~ diagnosis, data = diabetes, main = "Nivel de glucosa según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "Nivel de glucosa", col = "cadetblue3")
+aggregate(glucose ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+Como esperábamos, los pacientes con diabetes presentan un nivel medio de glucosa en sangre (141 mg/dL) superior al de los pacientes sin diabetes (110 mg/dL).
+
+### Presión arterial
+
+Evaluemos la presión arterial diastólica en función del diagnóstico:
+
+```{r}
+boxplot(pressure ~ diagnosis, data = diabetes, main = "Presión arterial según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "Presión arterial", col = "cadetblue3")
+aggregate(pressure ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+La presión arterial es similar en pacientes con y sin diabetes. El valor medio en pacientes diabéticos se sitúa en 71 mm Hg y en pacientes sin diabetes en 68 mm Hg.
+
+### Grosor tríceps
+
+Evaluemos el del pliegue cutáneo del tríceps en función del diagnóstico:
+
+```{r}
+boxplot(triceps ~ diagnosis, data = diabetes, main = "Grosor del tríceps según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "Grosor tríceps", col = "cadetblue3")
+aggregate(triceps ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+El grosor del pliegue cutáneo del tríceps es similar en pacientes con y sin diabetes. 
+
+### Insulina
+
+Evaluemos el nivel de insulina sérica en función del diagnóstico:
+
+```{r}
+boxplot(insulin ~ diagnosis, data = diabetes, main = "Nivel de insulina según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "Nivel de insulina", col = "cadetblue3")
+aggregate(insulin ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+Tal y como esperábamos, los pacientes sin diabetes presentan niveles de insulina en serum más reducidos en comparación con los pacientes diabéticos, con valores medios de 69 y 100 microU/ml, respectivamente. Esta diferencia  podría deberse principalmente, a la administración de insulina exógena en los pacientes diabéticos lo que eleva sus niveles de insulina en el cuerpo.
+
+### BMI
+
+Evaluemos la relación entre el BMI y el diagnóstico:
+
+```{r}
+boxplot(mass ~ diagnosis, data = diabetes, main = "BMI según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "BMI", col = "cadetblue3")
+aggregate(mass ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+Los pacientes con diabetes presentan un BMI más elevado respecto a los pacientes sin diabetes, con valores medios de 35 y 30, respectivamente
+
+### Pedigree:
+
+La función pedigrí indica la probabilidad genética que tiene una persona de desarrollar diabetes según su árbol familiar. A medida que el valor de la función aumenta, también lo hace la probabilidad de una persona de padecer diabetes.
+
+Evaluemos la relación entre la función de pedigrí y el diagnóstico:
+
+```{r}
+boxplot(pedigree ~ diagnosis, data = diabetes, main = "Función pedigrí según diagnóstico", 
+        xlab = "Diagnóstico", ylab = "Valor de la función pedigrí", col = "cadetblue3")
+aggregate(pedigree ~ diagnosis, data = diabetes, FUN = mean)
+```
+
+El valor de la función pedigrí es superior en pacientes diabéticos en comparación con pacientes sin diabetes (0.55 vs 0.43, respectivamente). Esto era esperable, ya que dicha función mide la probabilidad de padecer diabetes debido a antecedentes familiares.
+
+# Obtención de training y test datasets
+
+Vamos a dividir nuestro dataset en una parte para training (67%) y otra parte para test (33%), para ello usaremos la función *createDataPartition()* del paquete caret:
+
+```{r}
+set.seed(1234)
+library(caret)
+split_train = createDataPartition(y = diabetes$diagnosis, p = 2/3, list = FALSE)
+diabetes_training = diabetes[split_train,]
+diabetes_test = diabetes[-split_train,]
+# miramos proporciones de cada grupo en training/test
+round(prop.table(table(diabetes_training$diagnosis))*100, 1)
+round(prop.table(table(diabetes_test$diagnosis))*100, 1)
+```
+
+
+
+
+
+
+# Modelos de predicción
+
+## k-Nearest Neighbours
+
+### Entrenamiento del modelo
+
+Para el algoritmo kNN, desarrollaremos 5 modelos usando diferentes valores de k: 1, 3, 5, 7, 11. 
+
+Pero primero debemos estandarizar nuestras variables predictoras:
+
+```{r}
+# estandarizamos las variables predictoras
+diabetes_scaled = scale(diabetes[,1:8])
+# convertimos a dataframe
+diabetes_scaled = as.data.frame(diabetes_scaled)
+# confirmamos estandarización de las variables
+summary(diabetes_scaled)
+# añadimos la variable diagnosis al dataframe estandarizado
+diabetes_scaled = cbind(diabetes_scaled, diagnosis = diabetes$diagnosis)
+head(diabetes_scaled)
+```
+
+Una vez estandarizadas, vamos a crear los grupos de training y test nuevamente:
+
+```{r}
+set.seed(1234)
+library(caret)
+split_train = createDataPartition(y = diabetes_scaled$diagnosis, p = 2/3, list = FALSE)
+diabetes_training_knn = diabetes_scaled[split_train,]
+diabetes_test_knn = diabetes_scaled[-split_train,]
+# miramos proporciones de cada grupo en training/test
+round(prop.table(table(diabetes_training_knn$diagnosis))*100, 1)
+round(prop.table(table(diabetes_test_knn$diagnosis))*100, 1)
+```
+
+Ahora ya podemos entrenar a nuestro modelo kNN usando diferentes valores de k:
+
+```{r}
+set.seed(123)
+library(class)
+# modelo con k = 1
+model_knn_1 = knn(train = diabetes_training_knn[-9], test = diabetes_test_knn[-9], 
+                  cl = diabetes_training_knn$diagnosis, k = 1)
+# modelo con k = 3
+model_knn_3 = knn(train = diabetes_training_knn[-9], test = diabetes_test_knn[-9], 
+                  cl = diabetes_training_knn$diagnosis, k = 3)
+# modelo con k = 5
+model_knn_5 = knn(train = diabetes_training_knn[-9], test = diabetes_test_knn[-9], 
+                  cl = diabetes_training_knn$diagnosis, k = 5)
+# modelo con k = 7
+model_knn_7 = knn(train = diabetes_training_knn[-9], test = diabetes_test_knn[-9], 
+                  cl = diabetes_training_knn$diagnosis, k = 7)
+# modelo con k = 11
+model_knn_11 = knn(train = diabetes_training_knn[-9], test = diabetes_test_knn[-9], 
+                   cl = diabetes_training_knn$diagnosis, k = 11)
+```
+
+### Evaluación del modelo
+
+Evaluamos ambos modelos mediante la función *confusionMatrix*:
+
+```{r}
+# matriz de confusión con k = 1
+confusionMatrix(model_knn_1, diabetes_test_knn$diagnosis, positive = "con diabetes")
+```
+```{r, echo=TRUE, results='hide'}
+# matriz de confusión con k = 3
+confusionMatrix(model_knn_3, diabetes_test_knn$diagnosis, positive = "con diabetes")
+# matriz de confusión con k = 5
+confusionMatrix(model_knn_5, diabetes_test_knn$diagnosis, positive = "con diabetes")
+# matriz de confusión con k = 7
+confusionMatrix(model_knn_7, diabetes_test_knn$diagnosis, positive = "con diabetes")
+# matriz de confusión con k = 11
+confusionMatrix(model_knn_11, diabetes_test_knn$diagnosis, positive = "con diabetes")
+```
+
+En la siguiente tabla se comparan las métricas principales de los distintos modelos:
+
+| Modelo 	| Accuracy 	| Kappa  	| Sensibilidad 	| Especificidad 	| Falsos positivos 	| Falsos negativos 	|
+|--------	|----------	|--------	|--------------	|---------------	|------------------	|------------------	|
+| k = 1  	| 0.7373   	| 0.4015 	| 0.5506       	| 0.8373        	| 27               	| 40               	|
+| k = 3  	| 0.7412   	| 0.4183 	| 0.5843       	| 0.8253        	| 29               	| 37               	|
+| k = 5  	| 0.7451   	| 0.4162 	| 0.5506       	| 0.8494        	| 25               	| 40               	|
+| k = 7  	| 0.7451   	| 0.4098 	| 0.5281       	| 0.8614        	| 23               	| 42               	|
+| k = 11 	| 0.7412   	| 0.3821 	| 0.4607       	| 0.8916        	| 18               	| 48               	|
+
+El modelo con menor número de falsos negativos es k = 3, que también presenta el valor de Kappa y sensibilidad más alto. Lo que indica que es el mejor a la hora de identificar pacientes con diabetes. Sin embargo, el número de falsos positivos es mayor en comparación con el resto de modelos, con un valor de especificidad de 0.8253 respecto a, por ejemplo, 0.8916 para el modelo con k = 11.
+ 
+## Naive Bayes
+
+### Entrenamiento del modelo
+
+Para el algoritmo Naive Bayes, desarrollaremos dos modelos: el primer modelo con valor de laplace = 0 y y el segundo con valor de laplace = 1:
+
+```{r}
+library(e1071)
+
+# modelo con laplace = 0
+model_nb_0 = naiveBayes(diagnosis ~ ., data = diabetes_training, laplace = 0)
+# modelo con laplace = 1
+model_nb_1 = naiveBayes(diagnosis ~ ., data = diabetes_training, laplace = 1)
+```
+
+### Evaluación del modelo
+
+Evaluamos ambos modelos mediante la función *predict()*:
+
+```{r}
+# predicción del modelo con laplace = 0
+pred_nb_0 = predict(model_nb_0, diabetes_test)
+# matriz de confusión
+confusionMatrix(pred_nb_0, diabetes_test$diagnosis, positive = "con diabetes")
+# predicción del modelo con laplace = 1
+pred_nb_1 = predict(model_nb_1, diabetes_test)
+# matriz de confusión
+confusionMatrix(pred_nb_1, diabetes_test$diagnosis, positive = "con diabetes")
+```
+
+En la siguiente tabla se comparan las métricas principales de los dos modelos:
+
+| Modelo      	| Accuracy 	| Kappa  	| Sensibilidad 	| Especificidad 	| Falsos positivos 	| Falsos negativos 	|
+|-------------	|----------	|--------	|--------------	|---------------	|------------------	|------------------	|
+| Laplace = 0 	| 0.7569   	| 0.4386 	| 0.5506       	| 0.8675        	| 22               	| 40               	|
+| Laplace = 1 	| 0.7569   	| 0.4386 	| 0.5506       	| 0.8675        	| 22               	| 40               	|
+
+Como podemos observar, ambos modelos son idénticos en cuanto a poder de predicción de pacientes con y sin diabetes. Veamos si ambos modelos presentan la misma área debajo de la curva (AUC):
+
+```{r}
+library(ROCR)
+# AUC del modelo con laplace = 0
+pred_nb_0_raw = predict(model_nb_0, diabetes_test, type = "raw")
+# objeto predicción
+prediction_nb_0 = prediction(predictions=pred_nb_0_raw[,1], 
+                     labels=diabetes_test$diagnosis)
+auc_nb_0 = performance(prediction_nb_0, measure = "auc")
+# accedemos al valor AUC
+unlist(auc_nb_0@y.values)
+
+# AUC del modelo con laplace = 1
+pred_nb_1_raw = predict(model_nb_1, diabetes_test, type = "raw")
+# objeto predicción
+prediction_nb_1 = prediction(predictions=pred_nb_1_raw[,1], 
+                     labels=diabetes_test$diagnosis)
+auc_nb_1 = performance(prediction_nb_1, measure = "auc")
+# accedemos al valor AUC
+unlist(auc_nb_1@y.values)
+```
+
+Los valores AUC también son los mismos para ambos modelos.
+
+Dado que ambos modelos son idénticos, esto nos indica que la adición de laplace = 1 en el segundo modelo, no tiene ningún efecto sobre la capacidad de predicción en nuestro conjunto de datos.
+
+## Artificial Neural Networks
+
+### Creación del modelo
+
+Para el algoritmo ANN, desarrollaremos 3 modelos diferentes:
+
+1. Dos capas ocultas con 12 y 6 nodos
+2. Dos capas ocultas con 20 y 10 nodos
+3. Tres capas ocultas con 20, 10 y 5 nodos
+
+Pero primero debemos estandarizar nuestras variables predictoras. Este paso ya lo hemos hecho para el algoritmo kNN, por tanto usaremos los grupos de training y test creados anteriormente para dicho algoritmo. Como este apartado lo realizaremos en python, vamos a exportar los datasets de training y test normalizados y los importaremos a python de nuevo:
+
+```{r}
+# exportamos
+write.csv(diabetes_training_knn, "diabetes_training_ann.csv", row.names = FALSE)
+write.csv(diabetes_test_knn,  "diabetes_test_ann.csv",  row.names = FALSE)
+```
+
+El proceso de creación y evaluación de los distintos modelos ANN continúa en el archivo *ANN_Carolina_Lliberos.ipynb*
+
+## Support Vector Machines
+
+### Entrenamiento del modelo
+
+Para el algoritmo SVM, desarrollaremos dos modelos: el primer modelo con kernel lineal y y el segundo con kernel rbf:
+
+```{r}
+library(caret)
+set.seed(133)
+# modelo lineal
+model_svm_lineal = train(diagnosis ~ ., diabetes_training, method = 'svmLinear', 
+                         trControl = trainControl(method='none'), tuneGrid = NULL, trace = FALSE)
+model_svm_lineal
+# modelo radial (gaussian)
+model_svm_rbf = train(diagnosis ~ ., diabetes_training, method = 'svmRadial', 
+                      trControl = trainControl(method='none'), tuneGrid = NULL, trace = FALSE)
+model_svm_rbf
+```
+
+### Evaluación del modelo
+
+Evaluamos ambos modelos mediante la función *predict()*:
+
+```{r}
+# predicción del modelo lineal
+pred_svm_lineal = predict(model_svm_lineal, diabetes_test)
+# matriz de confusión
+confusionMatrix(pred_svm_lineal, diabetes_test$diagnosis, positive = "con diabetes")
+# predicción del modelo radial
+pred_svm_rbf = predict(model_svm_rbf, diabetes_test)
+# matriz de confusión
+confusionMatrix(pred_svm_rbf, diabetes_test$diagnosis, positive = "con diabetes")
+```
+
+En la siguiente tabla se comparan las métricas principales de los dos modelos:
+
+| Modelo     	| Accuracy 	| Kappa  	| Sensibilidad 	| Especificidad 	| Falsos positivos 	| Falsos negativos 	|
+|------------	|----------	|--------	|--------------	|---------------	|------------------	|------------------	|
+| SVM lineal 	| 0.7569   	| 0.4355 	| 0.5393       	| 0.8735        	| 21               	| 41               	|
+| SVM radial 	| 0.7725   	| 0.4601 	| 0.5169       	| 0.9096        	| 15               	| 43               	|
+
+El modelo SVM con kernel radial presenta valores ligeramente superiores de *accuracy*, Kappa y especificidad respecto al modelo lineal. Sin embargo, el número de falsos negativos es superior, lo que se traduce en una sensibilidad menor. El modelo lineal es, por tanto, capaz de identificar mejor los pacientes con diabetes, mientras que el modelo con kernel radial identifica mejor los pacientes sin diabetes.
+
+## Decision Trees
+
+### Entrenamiento del modelo
+
+Para el algoritmo *Decision Trees*, desarrollaremos dos modelos: el primer modelo con los parámetros de *trials* y *costs* por defecto (modelo sin boosting) y el segundo con el parámetro de trials = 10 (modelo con boosting):
+
+```{r}
+library(C50)
+set.seed(134)
+# modelo sin boosting
+model_dt = C5.0(diabetes_training[,-9], diabetes_training$diagnosis)
+model_dt 
+summary(model_dt)
+# modelo con boosting (trials = 10)
+model_dt_10 = C5.0(diabetes_training[,-9], diabetes_training$diagnosis, trials = 10)
+model_dt_10
+```
+
+El modelo sin boosting presenta un tamaño medio de árbol de 7, mientras que en el modelo boosted el tamaño medio es un poco menor, de 6.3. Por otro lado, el porcentaje de errores en el modelo sin boosting es de 18.7% y en el modelo boosted de 14.8%. Esto nos indica que el modelo boosted puede tener más capacidad predictiva que el estándar.
+
+### Evaluación del modelo
+
+Evaluamos ambos modelos mediante la función *predict()*:
+
+```{r}
+# predicción del modelo sin boosting
+pred_dt = predict(model_dt, diabetes_test[-9])
+# matriz de confusión
+confusionMatrix(pred_dt, diabetes_test$diagnosis, positive = "con diabetes")
+# predicción del modelo con boosting (trials = 10)
+pred_dt_10 = predict(model_dt_10, diabetes_test[-9])
+# matriz de confusión
+confusionMatrix(pred_dt_10, diabetes_test$diagnosis, positive = "con diabetes")
+```
+
+En la siguiente tabla se comparan las métricas principales de los dos modelos:
+
+| Modelo       	| Accuracy 	| Kappa  	| Sensibilidad 	| Especificidad 	| Falsos positivos 	| Falsos negativos 	|
+|--------------	|----------	|--------	|--------------	|---------------	|------------------	|------------------	|
+| Sin boosting 	| 0.7098   	| 0.3111 	| 0.4270       	| 0.8614        	| 23               	| 51               	|
+| Con boosting 	| 0.7529   	| 0.4372 	| 0.5730       	| 0.8494        	| 25               	| 38               	|
+
+La aplicación del boosting en nuestro modelo basado en el algoritmo *decision trees* aumenta el valor de *accuracy*, Kappa y sensibilidad. En cambio, disminuye el valor de especificidad. El modelo boosted es capaz de identificar mejor los pacientes con diabetes, al cometer menos falsos negativos, respecto al modelo sin boosting. 
+
+## Random Forests
+
+### Entrenamiento del modelo
+
+Para el algoritmo *random forest*, desarrollaremos dos modelos paralelos: el primer modelo con el parametro número de árboles = 100 y el segundo con número de árboles = 200:
+
+```{r}
+library(randomForest)
+set.seed(134)
+# modelo con ntree = 100
+model_rf_100 = randomForest(diagnosis ~ ., data = diabetes_training, ntree = 100)
+model_rf_100
+# modelo con ntree = 200
+model_rf_200 = randomForest(diagnosis ~ ., data = diabetes_training, ntree = 200, 
+                            importance = TRUE)
+model_rf_200
+```
+
+Veamos qué variables son las más relevantes para el modelo con número de árboles = 200:
+
+```{r}
+importance(model_rf_200)
+```
+
+La columna *MeanDecreaseAccuracy* indica cuánto baja el valor de *accuracy* del modelo si una variables específica es permutada. Cuánto mayor es el valor, más importante es esa variable para el modelo. Por tanto, las 3 variables más relevantes para el modelo ntree = 200 serían *glucose*, *age* y *mass* con valores de *MeanDecreaseAccuracy* de 27.8, 13.2 y 10.1, respectivamente.
+
+### Evaluación del modelo
+
+Evaluamos ambos modelos mediante la función *predict()*:
+
+```{r}
+# predicción del modelo con ntree = 100
+pred_rf_100 = predict(model_rf_100, diabetes_test)
+# matriz de confusión
+confusionMatrix(pred_rf_100, diabetes_test$diagnosis, positive = "con diabetes")
+# predicción del modelo con ntree = 200
+pred_rf_200 = predict(model_rf_200, diabetes_test)
+# matriz de confusión
+confusionMatrix(pred_rf_200, diabetes_test$diagnosis, positive = "con diabetes")
+```
+
+En la siguiente tabla se comparan las métricas principales de los dos modelos:
+
+| Modelo      	| Accuracy 	| Kappa  	| Sensibilidad 	| Especificidad 	| Falsos positivos 	| Falsos negativos 	|
+|-------------	|----------	|--------	|--------------	|---------------	|------------------	|------------------	|
+| ntree = 100 	| 0.7647   	| 0.4507 	| 0.5393       	| 0.8855        	| 19               	| 41               	|
+| ntree = 200 	| 0.7882   	| 0.5137 	| 0.6067       	| 0.8855        	| 19               	| 35               	|
+
+El modelo ntree = 200 presenta valores de *accuracy*, Kappa y sensibilidad superiores al modelo ntree = 100. Mientras que el número de falsos positivos es el mismo, el número de falsos negativos es de 35 en el modelo ntree = 200 en comparación con los 41 del modelo ntree = 100. Esta reducción en el número de falsos negativos se traduce en un valor de sensibilidad superior, lo que indica que el modelo con 200 árboles tiene mayor capacidad de identificar correctamente a los pacientes con diabetes que el modelo con 100 árboles.
+
+# Conclusión y Discusión
+
+A continuación se muestra una tabla resumen con las métricas principales para todos los algoritmo y modelos generados en este informe:
+
+| Algoritmo      	| Modelo       	| Accuracy 	|   Loss 	|  Kappa 	| Sensibilidad 	| Especificidad 	| Falsos positivos 	| Falsos negativos 	|
+|----------------	|--------------	|---------:	|-------:	|-------:	|-------------:	|--------------:	|-----------------:	|-----------------:	|
+| kNN            	| k = 1        	|   0.7373 	|      – 	| 0.4015 	|       0.5506 	|        0.8373 	|               27 	|               40 	|
+| kNN            	| k = 3        	|   0.7412 	|      – 	| 0.4183 	|       0.5843 	|        0.8253 	|               29 	|               37 	|
+| kNN            	| k = 5        	|   0.7451 	|      – 	| 0.4162 	|       0.5506 	|        0.8494 	|               25 	|               40 	|
+| kNN            	| k = 7        	|   0.7451 	|      – 	| 0.4098 	|       0.5281 	|        0.8614 	|               23 	|               42 	|
+| kNN            	| k = 11       	|   0.7412 	|      – 	| 0.3821 	|       0.4607 	|        0.8916 	|               18 	|               48 	|
+| Naive Bayes    	| Laplace = 0  	|   0.7569 	|      – 	| 0.4386 	|       0.5506 	|        0.8675 	|               22 	|               40 	|
+| Naive Bayes    	| Laplace = 1  	|   0.7569 	|      – 	| 0.4386 	|       0.5506 	|        0.8675 	|               22 	|               40 	|
+| ANN            	| ANN 1        	|   0.7490 	| 0.4722 	| 0.4141 	|       0.5169 	|        0.8735 	|               21 	|               43 	|
+| ANN            	| ANN 2        	|   0.7333 	| 0.4768 	| 0.4038 	|       0.5843 	|        0.8133 	|               31 	|               37 	|
+| ANN            	| ANN 3        	|   0.7529 	| 0.4726 	| 0.4520 	|       0.6292 	|        0.8193 	|               30 	|               33 	|
+| SVM            	| Lineal       	|   0.7569 	|      – 	| 0.4355 	|       0.5393 	|        0.8735 	|               21 	|               41 	|
+| SVM            	| Radial       	|   0.7725 	|      – 	| 0.4601 	|       0.5169 	|        0.9096 	|               15 	|               43 	|
+| Decision Trees 	| Sin boosting 	|   0.7098 	|      – 	| 0.3111 	|       0.4270 	|        0.8614 	|               23 	|               51 	|
+| Decision Trees 	| Con boosting 	|   0.7529 	|      – 	| 0.4372 	|       0.5730 	|        0.8494 	|               25 	|               38 	|
+| Random Forests 	| ntree = 100  	|   0.7647 	|      – 	| 0.4507 	|       0.5393 	|        0.8855 	|               19 	|               41 	|
+| Random Forests 	| ntree = 200  	|   0.7882 	|      – 	| 0.5137 	|       0.6067 	|        0.8855 	|               19 	|               35 	|
+
+En general, se observa que los valores de sensibilidad son inferiores a los valores de especificidad en la mayoría de los modelos evaluados. Esto puede deberse a la descompensación entre las clases en la variable *diagnosis*: 
+
+```{r}
+round(prop.table(table(diabetes$diagnosis))*100, 2)
+```
+
+El grupo de pacientes con diabetes (clase positiva) representa únicamente un 35% del conjunto de datos, mientras que la clase sin diabetes (clase negativa) constituye el 65%. Por tanto, los distintos modelos son entrenados con un número significativamente mayor de observaciones de la clase negativa, lo que favorece que detecten mejor a los pacientes sin diabetes. Esto se traduce en valores más elevados de especificidad. Por el contrario, el bajo número de observaciones de la clase positiva en el entrenamiento, hace que los modelos no sean capaces de detectar tan eficazmente a los pacientes diabéticos, dando lugar a valores de sensibilidad bajos. 
+
+De todos los modelos evaluados, el que presenta la menor capacidad predictiva es el modelo *Decision Trees* sin boosting, que presenta un coeficiente Kappa de 0.3111, una sensibilidad de 0.4270 y el mayor número de falsos negativos (51), lo que indica una baja capacidad para identificar correctamentea a los pacientes con diabetes. El aumento de *trials* de 1 a 10 (boosting) mejora notablemente el rendimiento del modelo. 
+
+Por otro lado, el modelo que presenta la mayor capacidad de detectar correctamente a los pacientes diabéticos es el modelo ANN 3, con 3 capas ocultas, con una sensibilidad de 0.6292 y el menor número de falsos negativos (33), lo que indica una mayor capacidad de identificar correctamente la clase positiva (pacientes con diabetes). 
+
+Asimismo, el modelo *Random Forests* ntree = 200 presenta valores ligeramente inferiores de sensibilidad respecto al modelo ANN3 (0.6067 vs 0.6292, respectivamente), pero presenta una especificidad superior (0.8855 VS 0.8193). Este equilibrio entre sensibilidad y especificidad hace que tanto la *accuracy* (0.7882) como Kappa (0.5137) sean superiores a los del modelo ANN3 con valores de 0.7529 y 0.4520, respectivamente. 
+
+Cabe destacar la simplicidad del modelo *Random Forests* frente al modelo ANN 3, mucho más complejo y con un coste computacional más alto. Por tanto, teniendo en cuenta las métricas y la complejidad, el mejor modelo sería *Random Forests* ntree = 200, ya que mantiene el equilibrio entre una buena detección tanto de los pacientes diabéticos como de los no diabéticos.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
